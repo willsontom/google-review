@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Google Review Helper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-[#0f172a] font-sans antialiased min-h-screen flex flex-col items-center py-6 px-3.5 sm:px-6 pb-12">
+
+  <div class="w-full max-w-[560px]">
+
+    <!-- =================================================================== -->
+    <!-- AGENCY ADMIN VIEW (Hidden by default; shown via ?admin=1 or footer) -->
+    <!-- =================================================================== -->
+    <section
+      id="adminPanel"
+      class="hidden bg-[#0f172a] text-slate-100 rounded-2xl p-5 sm:p-6 mb-5 shadow-xl shadow-slate-900/15 border border-slate-800 animate-fade-in"
+      aria-label="Agency Admin Settings"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-800">
+        <div>
+          <span class="inline-block bg-sky-400 text-[#0f172a] text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md">
+            Agency Admin View
+          </span>
+          <p class="text-xs sm:text-[13px] text-slate-400 mt-1.5">
+            Update your agency info below to generate a clean customer link—no coding needed.
+          </p>
+        </div>
+        <button
+          type="button"
+          id="closeAdminBtn"
+          class="text-xs font-medium text-slate-200 hover:text-white bg-slate-800/80 hover:bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 transition-colors cursor-pointer shrink-0"
+        >
+          Preview Customer View
+        </button>
+      </div>
+
+      <!-- Admin Configuration Inputs -->
+      <div class="grid grid-cols-1 gap-3.5 mb-4">
+        <div>
+          <label for="cfgName" class="block text-xs font-semibold text-slate-300 mb-1">
+            Agency Name
+          </label>
+          <input
+            type="text"
+            id="cfgName"
+            placeholder="e.g., Trinh Insurance Agency"
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 outline-none transition"
+          />
+        </div>
+
+        <div>
+          <label for="cfgCity" class="block text-xs font-semibold text-slate-300 mb-1">
+            City &amp; State
+          </label>
+          <input
+            type="text"
+            id="cfgCity"
+            placeholder="e.g., Houston, TX"
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 outline-none transition"
+          />
+        </div>
+
+        <div>
+          <label for="cfgUrl" class="block text-xs font-semibold text-slate-300 mb-1">
+            Direct Google Review Link
+          </label>
+          <input
+            type="url"
+            id="cfgUrl"
+            placeholder="https://g.page/r/YOUR-AGENCY-ID/review"
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 outline-none transition"
+          />
+        </div>
+      </div>
+
+      <!-- Generated Shareable Customer URL -->
+      <div class="bg-slate-800/70 border border-slate-700/90 rounded-xl p-3.5">
+        <label for="shareableUrlOutput" class="block text-xs font-medium text-slate-400 mb-2">
+          Shareable Customer Link <span class="text-slate-500">(opens in Customer View with this panel hidden)</span>
+        </label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            id="shareableUrlOutput"
+            readonly
+            class="flex-1 rounded-lg border border-slate-700 bg-[#0f172a] px-3 py-2 text-xs text-slate-200 font-mono select-all outline-none"
+          />
+          <button
+            type="button"
+            id="copyShareUrlBtn"
+            class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 active:scale-[0.99] text-[#0f172a] font-semibold text-xs sm:text-sm px-4 py-2 transition cursor-pointer shrink-0"
+          >
+            <span id="copyShareUrlText">Copy Link</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- CUSTOMER VIEW (Clean 3-Question Form)                               -->
+    <!-- =================================================================== -->
+    <main class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-lg shadow-slate-200/60">
+
+      <!-- Agency Header -->
+      <header class="text-center mb-7">
+        <div
+          id="displayCityBadge"
+          class="inline-flex items-center gap-1.5 bg-[#eff6ff] text-[#1d4ed8] text-xs font-semibold px-3.5 py-1 rounded-full mb-2.5"
+        >
+          Your Local Area
+        </div>
+        <h1 id="displayAgencyTitle" class="text-xl sm:text-2xl font-bold text-[#0f172a] tracking-tight">
+          Share Your Experience
+        </h1>
+        <p class="text-sm text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+          Answer 3 quick prompts below to organize your thoughts into an easy, honest Google review.
+        </p>
+      </header>
+
+      <!-- Gentle Inline Validation Notice (Replaces alert()) -->
+      <div
+        id="validationMessage"
+        class="hidden mb-5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs sm:text-sm text-amber-900 flex items-center gap-2 animate-fade-in"
+        role="alert"
+      >
+        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        </svg>
+        <span>Please pick a policy or jot down a quick note in one of the boxes first.</span>
+      </div>
+
+      <!-- STEP 1: Policy Selection -->
+      <section class="mb-6" aria-labelledby="step1Heading">
+        <div class="flex items-center gap-2.5 mb-3">
+          <span class="w-6 h-6 rounded-full bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center justify-center shrink-0">
+            1
+          </span>
+          <h2 id="step1Heading" class="text-sm sm:text-[15px] font-semibold text-[#0f172a]">
+            What policy or help did you get with us?
+          </h2>
+        </div>
+
+        <div id="policyChips" class="flex flex-wrap gap-2">
+          <button type="button" data-selected="false" data-val="auto insurance" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Auto Insurance
+          </button>
+          <button type="button" data-selected="false" data-val="home and auto insurance bundle" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Home + Auto Bundle
+          </button>
+          <button type="button" data-selected="false" data-val="adding a driver" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Adding a Driver
+          </button>
+          <button type="button" data-selected="false" data-val="policy renewal and rate check" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Policy Renewal / Rate Check
+          </button>
+          <button type="button" data-selected="false" data-val="auto claim support" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Claim Support
+          </button>
+          <button type="button" data-selected="false" data-val="commercial auto insurance" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Commercial Auto
+          </button>
+          <button type="button" data-selected="false" data-val="SR-22 auto insurance" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            SR-22 Coverage
+          </button>
+          <button type="button" id="otherChipBtn" data-selected="false" data-val="other" class="policy-chip rounded-full border border-slate-200 bg-white hover:border-[#1d4ed8] hover:bg-[#eff6ff] text-[#0f172a] px-3.5 py-2 text-xs sm:text-[13px] font-medium transition cursor-pointer select-none">
+            Other...
+          </button>
+        </div>
+
+        <!-- Custom Policy Input (Shown when "Other..." is active) -->
+        <div id="customPolicyWrap" class="hidden mt-3 animate-fade-in">
+          <input
+            type="text"
+            id="customPolicyInput"
+            placeholder="e.g., motorcycle insurance, renters policy, umbrella coverage..."
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3.5 py-2.5 text-sm text-[#0f172a] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition"
+          />
+        </div>
+      </section>
+
+      <!-- STEP 2: Outcome / Experience -->
+      <section class="mb-6" aria-labelledby="step2Heading">
+        <div class="flex items-center gap-2.5 mb-2.5">
+          <span class="w-6 h-6 rounded-full bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center justify-center shrink-0">
+            2
+          </span>
+          <h2 id="step2Heading" class="text-sm sm:text-[15px] font-semibold text-[#0f172a]">
+            How did it go for you?
+          </h2>
+        </div>
+
+        <div class="quick-ideas flex flex-wrap gap-1.5 mb-2.5" data-target="outcomeInput">
+          <button
+            type="button"
+            data-sentence="They compared options across multiple carriers for me."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Compared multiple carriers
+          </button>
+          <button
+            type="button"
+            data-sentence="They helped me save money on my rate."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Saved money on my rate
+          </button>
+          <button
+            type="button"
+            data-sentence="I got my proof of insurance right away."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Got proof of insurance fast
+          </button>
+          <button
+            type="button"
+            data-sentence="The claim process went smoothly from start to finish."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Smooth claim process
+          </button>
+        </div>
+
+        <textarea
+          id="outcomeInput"
+          rows="2"
+          placeholder="Tell us in a sentence or two what stood out..."
+          class="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3.5 py-2.5 text-sm text-[#0f172a] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition resize-y"
+        ></textarea>
+      </section>
+
+      <!-- STEP 3: Customer Service -->
+      <section class="mb-6" aria-labelledby="step3Heading">
+        <div class="flex items-center gap-2.5 mb-2.5">
+          <span class="w-6 h-6 rounded-full bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center justify-center shrink-0">
+            3
+          </span>
+          <h2 id="step3Heading" class="text-sm sm:text-[15px] font-semibold text-[#0f172a]">
+            How was our service?
+          </h2>
+        </div>
+
+        <div class="quick-ideas flex flex-wrap gap-1.5 mb-2.5" data-target="serviceInput">
+          <button
+            type="button"
+            data-sentence="They explained my coverage options clearly."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Explained coverage clearly
+          </button>
+          <button
+            type="button"
+            data-sentence="Communication was quick and responsive by text and phone."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Quick responses by text/phone
+          </button>
+          <button
+            type="button"
+            data-sentence="Everyone was helpful with zero sales pressure."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Helpful and zero pressure
+          </button>
+          <button
+            type="button"
+            data-sentence="The team was super easy to work with."
+            class="idea-tag rounded-lg bg-[#eff6ff] hover:bg-blue-100 text-[#1d4ed8] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            Easy to work with
+          </button>
+        </div>
+
+        <textarea
+          id="serviceInput"
+          rows="2"
+          placeholder="How was working with our team?"
+          class="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3.5 py-2.5 text-sm text-[#0f172a] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition resize-y"
+        ></textarea>
+      </section>
+
+      <!-- Primary Submit Button -->
+      <button
+        type="button"
+        id="generateBtn"
+        class="w-full rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] active:scale-[0.99] text-white font-semibold text-[15px] py-3.5 px-5 shadow-md shadow-blue-700/15 transition cursor-pointer"
+      >
+        Draft My Review
+      </button>
+
+      <!-- ================================================================= -->
+      <!-- EDITABLE REVIEW DRAFT OUTPUT                                      -->
+      <!-- ================================================================= -->
+      <section
+        id="resultBox"
+        class="hidden mt-6 pt-6 border-t border-slate-200 animate-fade-in"
+        aria-live="polite"
+      >
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <label for="draftOutput" class="text-sm font-semibold text-[#0f172a]">
+            Your Review Draft <span class="text-slate-400 font-normal">(Editable)</span>
+          </label>
+          <button
+            type="button"
+            id="shuffleBtn"
+            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-[#0f172a] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer"
+          >
+            <span>↻ Try Another Wording</span>
+          </button>
+        </div>
+
+        <textarea
+          id="draftOutput"
+          rows="4"
+          class="w-full rounded-xl border border-slate-300 bg-[#f8fafc] focus:bg-white p-3.5 text-sm leading-relaxed text-[#0f172a] focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition resize-y mb-3"
+        ></textarea>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-200/90 px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-900 mb-4 leading-relaxed">
+          <strong class="font-semibold">Tip:</strong> Feel free to tweak any wording above so it sounds just like you before pasting it on Google!
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="copyDraftBtn"
+            class="inline-flex items-center justify-center rounded-xl bg-[#0f172a] hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 transition cursor-pointer"
+          >
+            1. Copy Review Text
+          </button>
+
+          <a
+            href="https://search.google.com/local/writereview"
+            target="_blank"
+            rel="noopener noreferrer"
+            id="googleReviewLink"
+            class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-[#0f172a] font-semibold text-sm py-3.5 px-4 transition"
+          >
+            <span>2. Open Google Reviews</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-5 text-center text-xs text-slate-500">
+      <span>Thank you for supporting a local insurance agency.</span>
+      <button
+        type="button"
+        id="openAdminFooterBtn"
+        class="ml-1.5 text-slate-400 hover:text-slate-600 underline text-[11px] bg-transparent border-none cursor-pointer"
+      >
+        Agency Setup
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULTS = {
+        name: "Our Insurance Agency",
+        city: "Your Local Area",
+        url: "https://search.google.com/local/writereview"
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const adminPanel = document.getElementById("adminPanel");
+      const cfgName = document.getElementById("cfgName");
+      const cfgCity = document.getElementById("cfgCity");
+      const cfgUrl = document.getElementById("cfgUrl");
+      const shareableUrlOutput = document.getElementById("shareableUrlOutput");
+      const validationMessage = document.getElementById("validationMessage");
+
+      // Safe localStorage helpers
+      function getSavedConfig() {
+        try {
+          return JSON.parse(localStorage.getItem("agencyReviewCfg") || "{}");
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function setSavedConfig(data) {
+        try {
+          localStorage.setItem("agencyReviewCfg", JSON.stringify(data));
+        } catch (e) {
+          // Ignore storage restrictions in sandboxed environments
+        }
+      }
+
+      // Reliable iFrame-compatible copy helper
+      function copyTextSafely(text, targetInput) {
+        try {
+          const el = targetInput || document.createElement("textarea");
+          if (!targetInput) {
+            el.value = text;
+            el.setAttribute("readonly", "");
+            el.style.position = "fixed";
+            el.style.opacity = "0";
+            document.body.appendChild(el);
+          }
+          el.focus();
+          el.select();
+          el.setSelectionRange(0, 99999);
+          const ok = document.execCommand("copy");
+          if (!targetInput) {
+            document.body.removeChild(el);
+          }
+          if (window.getSelection) {
+            window.getSelection().removeAllRanges();
+          }
+          return ok;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      // Initialize Agency Configuration (URL parameters override localStorage)
+      function loadConfig() {
+        const saved = getSavedConfig();
+        const name = params.get("agency") || saved.name || DEFAULTS.name;
+        const city = params.get("city") || saved.city || DEFAULTS.city;
+        const url = params.get("gurl") || saved.url || DEFAULTS.url;
+
+        cfgName.value = name === DEFAULTS.name ? "" : name;
+        cfgCity.value = city === DEFAULTS.city ? "" : city;
+        cfgUrl.value = url === DEFAULTS.url ? "" : url;
+
+        applyConfigToUI(name, city, url);
+        updateShareableLink();
+
+        if (params.get("admin") === "1") {
+          adminPanel.classList.remove("hidden");
+        }
+      }
+
+      function applyConfigToUI(name, city, url) {
+        const cleanName = (name || "").trim() || DEFAULTS.name;
+        const cleanCity = (city || "").trim() || DEFAULTS.city;
+        const cleanUrl = (url || "").trim() || DEFAULTS.url;
+
+        document.getElementById("displayAgencyTitle").textContent =
+          cleanName === DEFAULTS.name ? "Share Your Experience" : `Review ${cleanName}`;
+        document.getElementById("displayCityBadge").textContent = cleanCity;
+        document.getElementById("googleReviewLink").href = cleanUrl;
+      }
+
+      function updateShareableLink() {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareParams = new URLSearchParams();
+
+        if (cfgName.value.trim()) shareParams.set("agency", cfgName.value.trim());
+        if (cfgCity.value.trim()) shareParams.set("city", cfgCity.value.trim());
+        if (cfgUrl.value.trim()) shareParams.set("gurl", cfgUrl.value.trim());
+
+        const qs = shareParams.toString();
+        shareableUrlOutput.value = qs ? `${baseUrl}?${qs}` : baseUrl;
+
+        setSavedConfig({
+          name: cfgName.value.trim(),
+          city: cfgCity.value.trim(),
+          url: cfgUrl.value.trim()
+        });
+
+        applyConfigToUI(cfgName.value, cfgCity.value, cfgUrl.value);
+      }
+
+      [cfgName, cfgCity, cfgUrl].forEach((input) => {
+        input.addEventListener("input", updateShareableLink);
+      });
+
+      document.getElementById("openAdminFooterBtn").addEventListener("click", () => {
+        adminPanel.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      document.getElementById("closeAdminBtn").addEventListener("click", () => {
+        adminPanel.classList.add("hidden");
+      });
+
+      document.getElementById("copyShareUrlBtn").addEventListener("click", () => {
+        copyTextSafely(shareableUrlOutput.value, shareableUrlOutput);
+        const label = document.getElementById("copyShareUrlText");
+        label.textContent = "Copied!";
+        setTimeout(() => {
+          label.textContent = "Copy Link";
+        }, 2000);
+      });
+
+      // Step 1: Multi-select Policy Chips
+      const selectedPolicies = new Set();
+      const otherChipBtn = document.getElementById("otherChipBtn");
+      const customPolicyWrap = document.getElementById("customPolicyWrap");
+      const customPolicyInput = document.getElementById("customPolicyInput");
+
+      function setChipActive(chip, active) {
+        if (active) {
+          chip.classList.remove("bg-white", "text-[#0f172a]", "border-slate-200");
+          chip.classList.add("bg-[#1d4ed8]", "text-white", "border-[#1d4ed8]");
+          chip.dataset.selected = "true";
+        } else {
+          chip.classList.remove("bg-[#1d4ed8]", "text-white", "border-[#1d4ed8]");
+          chip.classList.add("bg-white", "text-[#0f172a]", "border-slate-200");
+          chip.dataset.selected = "false";
+        }
+      }
+
+      document.querySelectorAll("#policyChips .policy-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          validationMessage.classList.add("hidden");
+          const val = chip.dataset.val;
+          const nextState = chip.dataset.selected !== "true";
+
+          setChipActive(chip, nextState);
+
+          if (val === "other") {
+            customPolicyWrap.classList.toggle("hidden", !nextState);
+            if (nextState) customPolicyInput.focus();
+            return;
+          }
+
+          if (nextState) {
+            selectedPolicies.add(val);
+          } else {
+            selectedPolicies.delete(val);
+          }
+        });
+      });
+
+      // Step 2 & 3: Quick-Idea Chips (Inserts clean, full sentences without + symbols)
+      document.querySelectorAll(".quick-ideas").forEach((group) => {
+        const target = document.getElementById(group.dataset.target);
+        group.querySelectorAll(".idea-tag").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            validationMessage.classList.add("hidden");
+            const sentence = (btn.dataset.sentence || btn.textContent).trim();
+            const current = target.value.trim();
+
+            if (!current) {
+              target.value = sentence;
+            } else if (!current.toLowerCase().includes(sentence.toLowerCase())) {
+              const separator = /[.!?]$/.test(current) ? " " : ". ";
+              target.value = current + separator + sentence;
+            }
+            target.focus();
+          });
+        });
+      });
+
+      // Natural Review Weaver (Strips stray symbols and blends answers naturally)
+      let variantIndex = 0;
+
+      function sanitizeNotes(rawText) {
+        if (!rawText) return [];
+        return rawText
+          .split(/\n+|(?<=[.!?])\s+/)
+          .map((line) =>
+            line
+              .replace(/^[\s+\-*•·]+/, "")
+              .replace(/\s+/g, " ")
+              .trim()
+          )
+          .filter(Boolean)
+          .map((sentence) => {
+            const capitalized = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+            return /[.!?]$/.test(capitalized) ? capitalized : capitalized + ".";
+          });
+      }
+
+      function formatPolicyList(items) {
+        if (items.length === 0) return "my insurance coverage";
+        if (items.length === 1) return items[0];
+        if (items.length === 2) return `${items[0]} and ${items[1]}`;
+        const copy = [...items];
+        const last = copy.pop();
+        return `${copy.join(", ")}, and ${last}`;
+      }
+
+      function combineTwoSentences(first, second, connector) {
+        if (!first && !second) return "";
+        if (first && !second) return first;
+        if (!first && second) return second;
+
+        const cleanFirst = first.replace(/[.!?]+$/, "");
+        const lowerSecond = second.charAt(0).toLowerCase() + second.slice(1);
+        return `${cleanFirst}, ${connector} ${lowerSecond}`;
+      }
+
+      function buildReviewDraft() {
+        const policies = Array.from(selectedPolicies);
+        const otherSelected = otherChipBtn.dataset.selected === "true";
+        const customPolicy = customPolicyInput.value.trim();
+        if (otherSelected && customPolicy) {
+          policies.push(customPolicy);
+        }
+
+        const policyPhrase = formatPolicyList(policies);
+        const outcomeSentences = sanitizeNotes(document.getElementById("outcomeInput").value);
+        const serviceSentences = sanitizeNotes(document.getElementById("serviceInput").value);
+
+        const outcomeText = outcomeSentences.join(" ");
+        const serviceText = serviceSentences.join(" ");
+
+        const agencyName = cfgName.value.trim();
+        const cityName = cfgCity.value.trim();
+
+        const locationTag = cityName ? ` in ${cityName}` : "";
+        const agencyRef = agencyName ? agencyName : "this local insurance agency";
+
+        const templates = [
+          () => {
+            const opener = `I reached out to ${agencyRef}${locationTag} for help with ${policyPhrase}.`;
+            const body =
+              outcomeSentences.length === 1 && serviceSentences.length === 1
+                ? combineTwoSentences(outcomeSentences[0], serviceSentences[0], "and")
+                : [outcomeText, serviceText].filter(Boolean).join(" ");
+            return [opener, body].filter(Boolean).join(" ");
+          },
+          () => {
+            const opener = `Great experience getting ${policyPhrase} through ${agencyRef}${locationTag}.`;
+            const body =
+              outcomeSentences.length === 1 && serviceSentences.length === 1
+                ? combineTwoSentences(outcomeSentences[0], serviceSentences[0], "plus")
+                : [outcomeText, serviceText].filter(Boolean).join(" ");
+            return [opener, body].filter(Boolean).join(" ");
+          },
+          () => {
+            const opener = `Worked with ${agencyRef}${locationTag} on ${policyPhrase}.`;
+            const body =
+              serviceSentences.length === 1 && outcomeSentences.length === 1
+                ? combineTwoSentences(serviceSentences[0], outcomeSentences[0], "and")
+                : [serviceText, outcomeText].filter(Boolean).join(" ");
+            return [opener, body].filter(Boolean).join(" ");
+          },
+          () => {
+            const opener = `Really glad I went with ${agencyRef}${locationTag} for ${policyPhrase}.`;
+            const details = [outcomeText, serviceText].filter(Boolean).join(" ");
+            return [opener, details].filter(Boolean).join(" ");
+          }
+        ];
+
+        const draft = templates[variantIndex % templates.length]();
+        variantIndex++;
+        return draft;
+      }
+
+      const draftOutput = document.getElementById("draftOutput");
+      const resultBox = document.getElementById("resultBox");
+      const copyDraftBtn = document.getElementById("copyDraftBtn");
+
+      function resetCopyDraftBtn() {
+        copyDraftBtn.textContent = "1. Copy Review Text";
+        copyDraftBtn.classList.remove("bg-emerald-600", "hover:bg-emerald-700");
+        copyDraftBtn.classList.add("bg-[#0f172a]", "hover:bg-slate-800");
+      }
+
+      document.getElementById("generateBtn").addEventListener("click", () => {
+        const hasPolicies =
+          selectedPolicies.size > 0 ||
+          (otherChipBtn.dataset.selected === "true" && customPolicyInput.value.trim().length > 0);
+        const hasOutcome = document.getElementById("outcomeInput").value.trim().length > 0;
+        const hasService = document.getElementById("serviceInput").value.trim().length > 0;
+
+        if (!hasPolicies && !hasOutcome && !hasService) {
+          validationMessage.classList.remove("hidden");
+          return;
+        }
+
+        validationMessage.classList.add("hidden");
+        draftOutput.value = buildReviewDraft();
+        resetCopyDraftBtn();
+        resultBox.classList.remove("hidden");
+        resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      document.getElementById("shuffleBtn").addEventListener("click", () => {
+        draftOutput.value = buildReviewDraft();
+        resetCopyDraftBtn();
+      });
+
+      draftOutput.addEventListener("input", resetCopyDraftBtn);
+
+      copyDraftBtn.addEventListener("click", () => {
+        copyTextSafely(draftOutput.value, draftOutput);
+        copyDraftBtn.textContent = "Copied to Clipboard!";
+        copyDraftBtn.classList.remove("bg-[#0f172a]", "hover:bg-slate-800");
+        copyDraftBtn.classList.add("bg-emerald-600", "hover:bg-emerald-700");
+        setTimeout(resetCopyDraftBtn, 2500);
+      });
+
+      loadConfig();
+    })();
+  </script>
+</body>
+</html>
